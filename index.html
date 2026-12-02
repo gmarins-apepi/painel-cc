@@ -165,6 +165,15 @@
   .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .duo div { font-size: 12px; color: var(--muted); line-height: 1.25; }
   .duo b { display: block; font-family: var(--font-title); font-size: 22px; color: var(--g1); }
+  .ret3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 560px) { .ret3 { grid-template-columns: minmax(0, 1fr); } }
+  .ret3 > div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+  .ret3 .rv { font-family: var(--font-title); font-size: 30px; font-weight: 700; color: var(--g1); line-height: 1; font-variant-numeric: tabular-nums; }
+  .ret3 .rv .na { font-family: var(--font-body); font-size: 15px; font-weight: 400; color: var(--muted); }
+  .ret3 .rl { font-size: 13px; font-weight: 700; }
+  .ret3 .rs { font-size: 12px; color: var(--muted); line-height: 1.25; }
+  td small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+  tr.sel td { background: var(--track); font-weight: 700; }
   footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); padding-top: 6px; }
 </style>
 
@@ -195,14 +204,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function () {
-  var DADOS = null, atual = null, downloads = null, DET = {};
+  var DADOS = null, atual = null, downloads = null, DET = {}, RET = null;
   var XMAP = [
     ['Do convite à anamnese', ['conversao']], ['Canal de contato humano', ['tempo_resposta', 'postura']], ['Onde estão os pacientes', ['etapas_atual']],
     ['Saídas do funil', ['saidas']], ['Check-ins', ['checkins']], ['Engajamento', ['engajamento']], ['Entrada e cobertura', ['entradas', 'cobertura']],
     ['Resposta ao convite', ['conversao']], ['Efeitos relatados', ['efeitos']], ['Assuntos das conversas', ['assuntos']],
-    ['Tempo até a 1ª resposta', ['tempo_resposta']], ['Postura do atendimento', ['postura']]
+    ['Tempo até a 1ª resposta', ['tempo_resposta']], ['Postura do atendimento', ['postura']],
+    ['Retenção na associação', ['retencao']], ['Retenção por mês de chegada', ['retencao']], ['Saídas da associação', ['retencao']]
   ];
-  var ABA = { conversao: 'Conversão', tempo_resposta: 'Tempo de resposta', postura: 'Postura', etapas_atual: 'Etapas hoje', saidas: 'Saídas', checkins: 'Check-ins', engajamento: 'Engajamento', entradas: 'Entradas', cobertura: 'Cobertura', efeitos: 'Efeitos relatados', assuntos: 'Assuntos' };
+  var ABA = { conversao: 'Conversão', tempo_resposta: 'Tempo de resposta', postura: 'Postura', etapas_atual: 'Etapas hoje', saidas: 'Saídas', checkins: 'Check-ins', engajamento: 'Engajamento', entradas: 'Entradas', cobertura: 'Cobertura', efeitos: 'Efeitos relatados', assuntos: 'Assuntos', retencao: 'Retenção' };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
   var num = function (v, d) { return v == null ? '–' : Number(v).toLocaleString('pt-BR', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); };
@@ -243,7 +253,7 @@
   }
   function serie() {
     var ks = chaves();
-    var lin = function (rot, f, fmt) { return '<tr><td>' + rot + '</td>' + ks.map(function (k) { var v = f(DADOS.meses[k]); return '<td class="n">' + (v == null ? '<span class="empty">–</span>' : fmt(v)) + '</td>'; }).join('') + '</tr>'; };
+    var lin = function (rot, f, fmt) { return '<tr><td>' + rot + '</td>' + ks.map(function (k) { var v = f(DADOS.meses[k], k); return '<td class="n">' + (v == null ? '<span class="empty">–</span>' : fmt(v)) + '</td>'; }).join('') + '</tr>'; };
     return '<div class="card"><h2>Série histórica <small>setembro é parcial (retomada em 09/09)</small></h2><div class="tablewrap"><table><tr><th>Indicador</th>' + ks.map(function (k) { return '<th class="n">' + abrev(k) + '</th>'; }).join('') + '</tr>' +
       lin('Novos convidados', function (m) { return m.principais.entradas_novos != null ? m.principais.entradas_novos : m.principais.convites_novos; }, num) +
       lin('Aceite do convite', function (m) { return m.principais.aceite_pct; }, pct) +
@@ -251,8 +261,41 @@
       lin('Engajamento', function (m) { return m.principais.engajamento_pct; }, pct) +
       lin('Resposta ao check-in', function (m) { return m.principais.resposta_checkin_pct; }, pct) +
       lin('Resposta humana no mesmo dia', function (m) { return m.principais.pct_mesmo_dia_util; }, pct) +
+      (RET ? lin('Retidos em 30 dias (chegada no mês)', function (m, k) { var r = RET.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.j30.base ? r.j30.pct : null; }, pct) : '') +
       lin('Ativos no fim do mês', function (m) { return m.foto ? m.foto.total_ativos : (m.C_jornada.foto_31_10 || m.C_jornada.foto_atual || {}).total_abertos; }, num) +
       '</table></div></div>';
+  }
+
+  /* ---------- Retenção na associação (ActiveCampaign + Odoo), foto da última apuração ---------- */
+  var MOTIVO = { 'Automatic renewal failed': 'Falha na renovação automática', 'Unpaid subscription': 'Assinatura não paga', 'End of contract': 'Fim do contrato', 'Cancelled': 'Cancelada', 'A associação foi renovada com um novo plano': 'Renovada com novo plano, sem plano ativo', 'sem motivo na Odoo': 'Sem motivo na Odoo' };
+  var celRet = function (j) { return j && j.base ? pct(j.pct) + '<small>' + num(j.retidos) + '/' + num(j.base) + '</small>' : '<span class="empty">–</span>'; };
+  function retPrincipal() {
+    if (!RET) return '';
+    var G = RET.geral, PM = RET.por_plano.mensal, PA = RET.por_plano.anual_ou_semestral, F = RET.fora_da_base;
+    var col = function (j, n) {
+      var v = j.base ? pct(j.pct) : '<span class="na">' + (n === 90 && RET.proxima_janela_90 ? 'a partir de ' + dataBR(RET.proxima_janela_90).slice(0, 5) : 'não apurado') + '</span>';
+      var s = j.base ? num(j.retidos) + ' de ' + num(j.base) + ' que já completaram ' + n + ' dias' : 'ninguém completou ' + n + ' dias ainda';
+      var c = n === 90 ? '<div class="chips">' + (j.base ? meta(j.pct, RET.meta_90_dias) : '<span class="chip">Meta ' + RET.meta_90_dias + '%</span>') + '</div>' : '';
+      return '<div><div class="rv">' + v + '</div><div class="rl">retidos em ' + n + ' dias</div><div class="rs">' + s + '</div>' + c + '</div>';
+    };
+    var lin = function (rot, o) { return '<tr><td>' + rot + '</td><td class="n">' + num(o.base) + '</td><td class="n">' + celRet(o.j30) + '</td><td class="n">' + celRet(o.j60) + '</td><td class="n">' + celRet(o.j90) + '</td><td class="n">' + celRet(o) + '</td></tr>'; };
+    return '<div class="card"><h2>Retenção na associação <small>a partir da chegada à etapa 3 · Odoo em ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2>' +
+      '<div class="ret3">' + col(G.j30, 30) + col(G.j60, 60) + col(G.j90, 90) + '</div>' +
+      '<div class="tablewrap"><table><tr><th>Plano no dia da etapa 3</th><th class="n">Pacientes</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">Até hoje</th></tr>' +
+      lin('Mensal', PM) + lin('Anual ou semestral', PA) + lin('Total', G) + '</table></div>' +
+      '<p class="cap">Base: ' + num(G.base) + ' pacientes que chegaram à etapa 3 e eram associados nesse dia. Retido = segue associado sem interrupção (volta em até 31 dias não interrompe). Cada janela conta só quem já a completou. "Até hoje" mistura tempos diferentes: quem chegou em novembro teve pouco tempo para sair. Anual e semestral ainda não tiveram vencimento. Fora da base: ' + num(F.nao_localizado_na_odoo) + ' não localizado na Odoo, ' + num(F.sem_associacao_na_data) + ' sem associação no dia.</p></div>';
+  }
+  function retDetalhe(k) {
+    if (!RET) return '';
+    var S = RET.saidas, PM = RET.por_plano.mensal;
+    var mens = PM.base - PM.retidos;
+    var h = '<div class="grid g-1-1"><div class="card"><h2>Retenção por mês de chegada à etapa 3 <small>até ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2><div class="tablewrap"><table><tr><th>Chegada à etapa 3</th><th class="n">Pacientes</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">Até hoje</th></tr>' +
+      RET.por_mes.map(function (r) { return '<tr' + (r.mes === k ? ' class="sel"' : '') + '><td>' + abrev(r.mes) + '</td><td class="n">' + num(r.base) + '</td><td class="n">' + celRet(r.j30) + '</td><td class="n">' + celRet(r.j60) + '</td><td class="n">' + celRet(r.j90) + '</td><td class="n">' + celRet(r) + '</td></tr>'; }).join('') +
+      '</table></div><p class="cap">"–" = ninguém desse mês completou a janela ainda.</p></div>';
+    h += '<div class="card"><h2>Saídas da associação <small>' + (mens === S.total ? 'todas no plano mensal' : num(mens) + ' no plano mensal') + '</small></h2><div class="big">' + num(S.total) + '<small>pacientes · mediana de ' + num(S.mediana_dias) + ' dias após a etapa 3</small></div>' +
+      barras(S.motivos.map(function (x) { return [MOTIVO[x[0]] || x[0], x[1]]; })) +
+      '<p class="cap">' + num(S.ate_30_dias) + ' saíram em até 30 dias · ' + num(S.voltaram_depois) + ' voltaram depois de mais de 31 dias e contam como saída. Motivo registrado no encerramento da assinatura na Odoo.</p></div></div>';
+    return h;
   }
 
   function renderSetembro(k, m) {
@@ -261,6 +304,7 @@
     h += '<div class="grid g-2-1"><div class="card"><h2>Do convite à anamnese <small>regra de setembro</small></h2>' + funil(f.convites, f.aceites, f.anamneses) + '</div>';
     h += '<div class="card"><h2>Saídas do funil</h2><div class="big">' + num(m.saidas.total) + '<small>' + pct(m.saidas.pct_convites) + ' dos convites</small></div><p class="cap">' + esc(m.saidas.observacao) + '</p></div></div>';
     h += '<div class="card"><h2>Onde estavam os pacientes <small>' + num(m.foto.total_ativos) + ' ativos</small></h2>' + etapas(m.foto.etapas) + '</div>';
+    h += retPrincipal() + retDetalhe(k);
     h += '<div class="na-block"><p class="eyebrow">Não medido em setembro</p>' + m.nao_apurado.map(function (x) { return '<div class="na-item"><b>' + esc(x.indicador) + '</b>' + esc(x.motivo) + '</div>'; }).join('') + '</div>';
     return h + serie();
   }
@@ -359,6 +403,7 @@
 
     h += '<div class="grid g-2-1"><div class="card"><h2>Do convite à anamnese <small>novos, até ' + dataBR(m.data_apuracao).slice(0, 5) + '</small></h2>' + funil(B.novos, B.aceite, B.anamnese_chegada_etapa3, num(B.ainda_sem_resposta) + ' ainda sem resposta (' + num(B.ainda_no_prazo) + ' no prazo) · e-mail, fora das taxas: ' + num(A.entradas.antigos) + ' antigos, ' + num(A.entradas.legado) + ' legado', B.aceite_pct, B.anamnese_pct) + '</div>';
     h += '<div class="human"><p class="eyebrow">Canal de contato humano</p><div class="big">' + num(G.volume ? I.conversas_avaliadas : 0) + '<small>conversas atendidas</small></div><div class="kv"><div><b>' + num(H.mediana_horas_uteis, 1) + ' h</b>mediana da 1ª resposta (úteis)</div><div><b>' + pct(H.pct_mesmo_dia_util) + '</b>no mesmo dia útil</div><div><b>' + num(D.contato_humano.acionamentos) + '</b>encaminhados pelo check-in</div><div><b>' + num(H.sem_resposta_ate_31_10) + '</b>mensagens sem resposta</div></div></div></div>';
+    h += retPrincipal();
 
     var foto = C.foto_31_10;
     var FA = C.foto_atual;
@@ -395,7 +440,8 @@
       I.criterios.map(function (c, i) { var t = 100 * c.ok / c.base; return '<tr><td>' + esc(c.criterio) + '</td><td class="heat" style="' + cor(t) + '">' + num(t) + '%</td>' + I.por_pessoa.map(function (p) { var v = p.valores[i]; if (!v[1]) return '<td class="heat">–</td>'; var x = 100 * v[0] / v[1]; return '<td class="heat" style="' + cor(x) + '" title="' + v[0] + ' de ' + v[1] + '">' + (v[1] < 5 ? v[0] + '/' + v[1] : num(x) + '%') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div></div>';
     h += '</div>';
 
-    h += '<div class="na-block"><p class="eyebrow">Ainda não apurado</p>' + m.K_nao_apurado.map(function (x) { return '<div class="na-item"><b>' + esc(x.indicador) + '</b>' + esc(x.motivo) + '</div>'; }).join('') + '<div class="na-item"><b>Créditos</b>' + num(J.creditos) + ' de ' + num(J.teto) + ' (' + pct(J.pct_teto) + ')</div></div>';
+    h += retDetalhe(k);
+    h += '<div class="na-block"><p class="eyebrow">Ainda não apurado</p>' + m.K_nao_apurado.filter(function (x) { return !RET || !/^Retenção/.test(x.indicador); }).map(function (x) { return '<div class="na-item"><b>' + esc(x.indicador) + '</b>' + esc(x.motivo) + '</div>'; }).join('') + '<div class="na-item"><b>Créditos</b>' + num(J.creditos) + ' de ' + num(J.teto) + ' (' + pct(J.pct_teto) + ')</div></div>';
     h += serie();
     h += '<details><summary>Nota de método</summary><ul>' + (m.nota_metodo || []).concat(['Janela: ' + m.janela, 'Postura: ' + I.metodo, 'Tempo de resposta: ' + H.regra]).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
     return h;
@@ -443,9 +489,11 @@
     $('pdf-status').textContent = 'Preparando a planilha.';
     try {
       // Desde o início: junta os arquivos de detalhe de todos os meses, com a coluna mes.
-      var lista = atual === 'total' ? chavesMes().filter(function (k) { return DADOS.meses[k].detalhe; }) : [atual];
+      var soRet = chaves.every(function (c) { return c === 'retencao'; });
+      var lista = soRet ? [] : atual === 'total' ? chavesMes().filter(function (k) { return DADOS.meses[k].detalhe; }) : [atual];
       for (var q = 0; q < lista.length; q++) { var km = lista[q]; if (!DET[km]) { var r = await fetch(DADOS.meses[km].detalhe); if (!r.ok) throw new Error('detalhe'); DET[km] = await r.json(); } }
       var linhasDe = function (c) {
+        if (c === 'retencao') return (RET && RET.planilhas && RET.planilhas.retencao) || [];
         if (atual !== 'total') return (DET[atual].planilhas || {})[c] || [];
         return lista.reduce(function (acc, km) { return acc.concat(((DET[km].planilhas || {})[c] || []).map(function (l) { var o = { mes: km }; for (var x in l) o[x] = l[x]; return o; })); }, []);
       };
@@ -464,9 +512,9 @@
         }
         XLSX.utils.book_append_sheet(wb, ws, ABA[c] || c);
       });
-      var sobre = [{ item: 'Recorte', valor: atual === 'total' ? 'Desde o início (meses com planilha: ' + lista.join(', ') + ')' : (DET[atual].mes || atual) }];
-      lista.forEach(function (km) { sobre.push({ item: 'Gerada em (' + km + ')', valor: DET[km].gerado_em || '' }); (DET[km].notas || []).forEach(function (n) { sobre.push({ item: 'Nota (' + km + ')', valor: n }); }); });
-      if (atual === 'total') sobre.push({ item: 'Nota', valor: 'Setembro/2026 não tem planilha: foi apurado antes da exportação existir.' });
+      var sobre = soRet ? [{ item: 'Recorte', valor: 'Retenção na associação, apuração de ' + dataBR(RET.data_apuracao) }, { item: 'Regra', valor: RET.regra }].concat((RET.notas || []).map(function (n) { return { item: 'Nota', valor: n }; })) : [{ item: 'Recorte', valor: atual === 'total' ? 'Desde o início (meses com planilha: ' + lista.join(', ') + ')' : (DET[atual].mes || atual) }];
+      if (!soRet) lista.forEach(function (km) { sobre.push({ item: 'Gerada em (' + km + ')', valor: DET[km].gerado_em || '' }); (DET[km].notas || []).forEach(function (n) { sobre.push({ item: 'Nota (' + km + ')', valor: n }); }); });
+      if (atual === 'total' && !soRet) sobre.push({ item: 'Nota', valor: 'Setembro/2026 não tem planilha: foi apurado antes da exportação existir.' });
       var wsS = XLSX.utils.json_to_sheet(sobre); wsS['!cols'] = [{ wch: 20 }, { wch: 110 }];
       XLSX.utils.book_append_sheet(wb, wsS, 'Sobre');
       var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -605,6 +653,11 @@
     atual = salvo && (salvo === 'total' || j.meses[salvo]) ? salvo : ks[ks.length - 1];
     if (modo === 'prog') trocar('prog');
   }).catch(function () { if (modo === 'prog') $('conteudo').innerHTML = '<div class="card empty">Não foi possível carregar os dados. Recarregue a página.</div>'; });
+  fetch('dados/retencao.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.geral) return;
+    RET = j; ACUM = null;
+    if (modo === 'prog' && DADOS && atual) selecionar(atual);
+  }).catch(function () {});
   if (painelSalvo === 'clin') trocar('clin');
 
   if (window.claude && window.claude.use) window.claude.use('downloads').then(function (d) { downloads = d; if (atual && modo === 'prog' && DADOS) selecionar(atual); }).catch(function () {});
