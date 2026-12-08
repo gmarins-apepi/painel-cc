@@ -172,6 +172,13 @@
   .ret3 .rv .na { font-family: var(--font-body); font-size: 15px; font-weight: 400; color: var(--muted); }
   .ret3 .rl { font-size: 13px; font-weight: 700; }
   .ret3 .rs { font-size: 12px; color: var(--muted); line-height: 1.25; }
+  .cmp .ln { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px; gap: 8px; align-items: center; font-size: 13px; }
+  .cmp .bt { background: var(--track); border-radius: 6px; height: 12px; overflow: hidden; }
+  .cmp .bf { height: 100%; border-radius: 6px; }
+  .cmp .vv { text-align: right; font-family: var(--font-title); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cmp .vv.cc { color: var(--g1); }
+  .cmp .vv.ap { color: var(--muted); }
+  .miud { font-size: 11px; color: var(--muted); margin: 0; line-height: 1.35; }
   td small { color: var(--muted); font-size: 11px; margin-left: 4px; }
   tr.sel td { background: var(--track); font-weight: 700; }
   footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); padding-top: 6px; }
@@ -206,13 +213,13 @@
 (function () {
   var DADOS = null, atual = null, downloads = null, DET = {}, RET = null;
   var XMAP = [
-    ['Do convite à anamnese', ['conversao']], ['Canal de contato humano', ['tempo_resposta', 'postura']], ['Onde estão os pacientes', ['etapas_atual']],
+    ['Do convite à anamnese', ['conversao']], ['Do convite ao check-in', ['conversao']], ['Canal de contato humano', ['tempo_resposta', 'postura']], ['Onde estão os pacientes', ['etapas_atual']],
     ['Saídas do funil', ['saidas']], ['Check-ins', ['checkins']], ['Engajamento', ['engajamento']], ['Entrada e cobertura', ['entradas', 'cobertura']],
     ['Resposta ao convite', ['conversao']], ['Efeitos relatados', ['efeitos']], ['Assuntos das conversas', ['assuntos']],
     ['Tempo até a 1ª resposta', ['tempo_resposta']], ['Postura do atendimento', ['postura']],
-    ['Retenção na associação', ['retencao']], ['Retenção por mês de chegada', ['retencao']], ['Saídas da associação', ['retencao']]
+    ['Retenção na associação', ['retencao_comparacao']], ['Retenção por mês de associação', ['retencao_comparacao']], ['Retenção por mês de chegada', ['retencao']], ['Saídas da associação', ['retencao']]
   ];
-  var ABA = { conversao: 'Conversão', tempo_resposta: 'Tempo de resposta', postura: 'Postura', etapas_atual: 'Etapas hoje', saidas: 'Saídas', checkins: 'Check-ins', engajamento: 'Engajamento', entradas: 'Entradas', cobertura: 'Cobertura', efeitos: 'Efeitos relatados', assuntos: 'Assuntos', retencao: 'Retenção' };
+  var ABA = { conversao: 'Conversão', tempo_resposta: 'Tempo de resposta', postura: 'Postura', etapas_atual: 'Etapas hoje', saidas: 'Saídas', checkins: 'Check-ins', engajamento: 'Engajamento', entradas: 'Entradas', cobertura: 'Cobertura', efeitos: 'Efeitos relatados', assuntos: 'Assuntos', retencao: 'Retenção', retencao_comparacao: 'Retenção CC' };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
   var num = function (v, d) { return v == null ? '–' : Number(v).toLocaleString('pt-BR', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); };
@@ -251,6 +258,16 @@
     var linha = function (n, w, cor, rot, p) { return '<div class="n">' + num(n) + '</div><div class="track"><div class="fill" style="width:' + w + '%;background:' + cor + '">' + rot + '</div></div><div class="p">' + (p || '') + '</div>'; };
     return '<div class="funnel">' + linha(conv, 100, 'var(--g1)', 'convidados', '') + linha(aceit, 100 * aceit / conv, 'var(--g2)', 'aceitaram', pct(pAceite != null ? pAceite : 100 * aceit / conv)) + linha(anam, 100 * anam / conv, 'var(--g3)', 'anamnese', pct(pAnam != null ? pAnam : 100 * anam / aceit)) + '</div>' + (extraCap ? '<p class="cap">' + extraCap + '</p>' : '');
   }
+  // Funil sobre o total de convidados (regra de 08/12/2026): todos os percentuais sobre os convidados do mês.
+  function funilTotal(ft, extraCap) {
+    var t = ft.convidados;
+    var linha = function (n, cor, rot) {
+      var w = n == null || !t ? 0 : 100 * n / t;
+      return '<div class="n">' + (n == null ? '–' : num(n)) + '</div><div class="track" style="display:flex;align-items:center"><div class="fill" style="flex:none;width:' + Math.max(w, n ? 1 : 0) + '%;background:' + cor + '">' + (w >= 18 ? rot : '') + '</div>' + (w < 18 ? '<span style="padding-left:8px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap">' + rot + '</span>' : '') + '</div><div class="p">' + (n == null ? '<span class="empty" style="font-size:13px">–</span>' : pct(100 * n / t)) + '</div>';
+    };
+    return '<div class="funnel">' + linha(t, 'var(--g1)', 'convidados') + linha(ft.aceitaram, 'var(--g2)', 'aceitaram o convite') + linha(ft.anamnese, 'var(--g3)', 'fizeram a anamnese') + linha(ft.checkin, '#3f6600', 'responderam o check-in') + linha(ft.engajados, 'var(--violet)', 'seguem engajados') + '</div>' +
+      '<p class="cap">Todos os percentuais sobre os convidados. Seguem engajados = fizeram a anamnese e mandaram mensagem no canal depois do mês de entrada' + (ft.engajados == null ? ' (só dá para medir a partir do mês seguinte)' : '') + '.' + (extraCap ? ' ' + extraCap : '') + '</p>';
+  }
   function serie() {
     var ks = chaves();
     var lin = function (rot, f, fmt) { return '<tr><td>' + rot + '</td>' + ks.map(function (k) { var v = f(DADOS.meses[k], k); return '<td class="n">' + (v == null ? '<span class="empty">–</span>' : fmt(v)) + '</td>'; }).join('') + '</tr>'; };
@@ -261,7 +278,8 @@
       lin('Engajamento', function (m) { return m.principais.engajamento_pct; }, pct) +
       lin('Resposta ao check-in', function (m) { return m.principais.resposta_checkin_pct; }, pct) +
       lin('Resposta humana no mesmo dia', function (m) { return m.principais.pct_mesmo_dia_util; }, pct) +
-      (RET ? lin('Retidos em 30 dias (chegada no mês)', function (m, k) { var r = RET.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.j30.base ? r.j30.pct : null; }, pct) : '') +
+      (RET && RET.comparacao ? lin('Retidos em 30 dias · CC (associados no mês)', function (m, k) { var r = RET.comparacao.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.cc.j30.base ? r.cc.j30.pct : null; }, pct) +
+        lin('Retidos em 30 dias · toda a APEPI', function (m, k) { var r = RET.comparacao.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.apepi.j30.base ? r.apepi.j30.pct : null; }, pct) : '') +
       lin('Ativos no fim do mês', function (m) { return m.foto ? m.foto.total_ativos : (m.C_jornada.foto_31_10 || m.C_jornada.foto_atual || {}).total_abertos; }, num) +
       '</table></div></div>';
   }
@@ -269,8 +287,25 @@
   /* ---------- Retenção na associação (ActiveCampaign + Odoo), foto da última apuração ---------- */
   var MOTIVO = { 'Automatic renewal failed': 'Falha na renovação automática', 'Unpaid subscription': 'Assinatura não paga', 'End of contract': 'Fim do contrato', 'Cancelled': 'Cancelada', 'A associação foi renovada com um novo plano': 'Renovada com novo plano, sem plano ativo', 'sem motivo na Odoo': 'Sem motivo na Odoo' };
   var celRet = function (j) { return j && j.base ? pct(j.pct) + '<small>' + num(j.retidos) + '/' + num(j.base) + '</small>' : '<span class="empty">–</span>'; };
+  // Retenção CC x toda a APEPI (regra de 08/12/2026): substitui o cartão a partir da chegada à etapa 3.
+  function retComparacao() {
+    var Cp = RET.comparacao, Ccc = Cp.cc, Cap = Cp.apepi, meta90 = RET.meta_90_dias || 78;
+    var lin = function (rot, j, cls, cor) { return '<div class="ln"><span>' + rot + '</span><span class="bt"><span class="bf" style="display:block;width:' + (j.base ? j.pct : 0) + '%;background:' + cor + '"></span></span><span class="vv ' + cls + '">' + (j.base ? pct(j.pct) : '–') + '</span></div>'; };
+    var col = function (n) {
+      var c = Ccc['j' + n], a = Cap['j' + n];
+      return '<div><div class="rl">' + n + ' dias' + (n === 90 && !c.base ? ' <span class="chip">Meta ' + meta90 + '%</span>' : '') + '</div><div class="cmp" style="display:flex;flex-direction:column;gap:6px;margin-top:4px">' + lin('CC', c, 'cc', 'var(--g2)') + lin('APEPI', a, 'ap', '#b4b2a9') + '</div>' +
+        '<div class="rs">' + (c.base ? num(c.base) + ' do CC · ' + num(a.base) + ' na APEPI' : 'ninguém completou ' + n + ' dias ainda') + '</div>' + (n === 90 && c.base ? '<div class="chips">' + meta(c.pct, meta90) + '</div>' : '') + '</div>';
+    };
+    var P = Cp.participacao, pequeno = Ccc.j90.base < 100;
+    return '<div class="card"><h2>Retenção na associação <small>participantes do CC x toda a APEPI · Odoo em ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2>' +
+      '<div class="ret3">' + col(30) + col(60) + col(90) + '</div>' +
+      '<div class="duo"><div><b>' + pct(P.pct) + '</b>participação no CC: ' + num(P.cc) + ' de ' + num(P.novos) + ' novos associados desde ' + dataBR(Cp.desde).slice(0, 5) + '</div><div style="align-self:end"></div></div>' +
+      '<p class="cap">' + esc(Cp.regra) + '</p>' +
+      (pequeno ? '<p class="miud">90 dias ainda não serve para conclusão: só ' + num(Ccc.j90.base) + ' participantes do CC completaram a janela. A base cresce nos próximos meses.</p>' : '') + '</div>';
+  }
   function retPrincipal() {
     if (!RET) return '';
+    if (RET.comparacao) return retComparacao();
     var G = RET.geral, PM = RET.por_plano.mensal, PA = RET.por_plano.anual_ou_semestral, F = RET.fora_da_base;
     var col = function (j, n) {
       var v = j.base ? pct(j.pct) : '<span class="na">' + (n === 90 && RET.proxima_janela_90 ? 'a partir de ' + dataBR(RET.proxima_janela_90).slice(0, 5) : 'não apurado') + '</span>';
@@ -289,19 +324,25 @@
     if (!RET) return '';
     var S = RET.saidas, PM = RET.por_plano.mensal;
     var mens = PM.base - PM.retidos;
-    var h = '<div class="grid g-1-1"><div class="card"><h2>Retenção por mês de chegada à etapa 3 <small>até ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2><div class="tablewrap"><table><tr><th>Chegada à etapa 3</th><th class="n">Pacientes</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">Até hoje</th></tr>' +
+    var h = RET.comparacao
+      ? '<div class="grid g-1-1"><div class="card"><h2>Retenção por mês de associação <small>CC x toda a APEPI · até ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2><div class="tablewrap"><table><tr><th>Associação</th><th class="n">CC</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">APEPI</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th></tr>' +
+        RET.comparacao.por_mes.map(function (r) { return '<tr' + (r.mes === k ? ' class="sel"' : '') + '><td>' + abrev(r.mes) + '</td><td class="n">' + num(r.cc.n) + '</td><td class="n">' + celRet(r.cc.j30) + '</td><td class="n">' + celRet(r.cc.j60) + '</td><td class="n">' + celRet(r.cc.j90) + '</td><td class="n">' + num(r.apepi.n) + '</td><td class="n">' + celRet(r.apepi.j30) + '</td><td class="n">' + celRet(r.apepi.j60) + '</td><td class="n">' + celRet(r.apepi.j90) + '</td></tr>'; }).join('') +
+        '</table></div><p class="cap">"–" = ninguém desse mês completou a janela ainda. Toda a APEPI inclui os participantes do CC.</p></div>'
+      : '<div class="grid g-1-1"><div class="card"><h2>Retenção por mês de chegada à etapa 3 <small>até ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2><div class="tablewrap"><table><tr><th>Chegada à etapa 3</th><th class="n">Pacientes</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">Até hoje</th></tr>' +
       RET.por_mes.map(function (r) { return '<tr' + (r.mes === k ? ' class="sel"' : '') + '><td>' + abrev(r.mes) + '</td><td class="n">' + num(r.base) + '</td><td class="n">' + celRet(r.j30) + '</td><td class="n">' + celRet(r.j60) + '</td><td class="n">' + celRet(r.j90) + '</td><td class="n">' + celRet(r) + '</td></tr>'; }).join('') +
       '</table></div><p class="cap">"–" = ninguém desse mês completou a janela ainda.</p></div>';
     h += '<div class="card"><h2>Saídas da associação <small>' + (mens === S.total ? 'todas no plano mensal' : num(mens) + ' no plano mensal') + '</small></h2><div class="big">' + num(S.total) + '<small>pacientes · mediana de ' + num(S.mediana_dias) + ' dias após a etapa 3</small></div>' +
       barras(S.motivos.map(function (x) { return [MOTIVO[x[0]] || x[0], x[1]]; })) +
-      '<p class="cap">' + num(S.ate_30_dias) + ' saíram em até 30 dias · ' + num(S.voltaram_depois) + ' voltaram depois de mais de 31 dias e contam como saída. Motivo registrado no encerramento da assinatura na Odoo.</p></div></div>';
+      '<p class="cap">Participantes do CC que saíram depois da chegada à etapa 3. ' + num(S.ate_30_dias) + ' saíram em até 30 dias · ' + num(S.voltaram_depois) + ' voltaram depois de mais de 31 dias e contam como saída. Motivo registrado no encerramento da assinatura na Odoo.</p></div></div>';
     return h;
   }
 
   function renderSetembro(k, m) {
     var f = m.funil;
     var h = '<div class="kpis">' + kpi(num(f.convites), 'pacientes novos convidados', delta(f.convites, null)) + kpi(pct(m.principais.aceite_pct), 'aceitaram o convite', delta(1, null)) + kpi(pct(m.principais.anamnese_pct), 'de quem aceitou fez a anamnese', delta(1, null)) + kpi(null, 'engajamento', meta(null, 60)) + kpi(num(m.foto.total_ativos), 'pacientes ativos', '') + kpi(num(m.canal_humano.conversas_atendidas), 'conversas com a farmacêutica', '') + '</div>';
-    h += '<div class="grid g-2-1"><div class="card"><h2>Do convite à anamnese <small>regra de setembro</small></h2>' + funil(f.convites, f.aceites, f.anamneses) + '</div>';
+    h += '<div class="grid g-2-1"><div class="card">' + (m.funil_total
+      ? '<h2>Do convite ao check-in <small>novos do mês · até ' + dataBR(m.funil_total.data).slice(0, 5) + '</small></h2>' + funilTotal(m.funil_total, 'Recalculado com a regra de outubro; o relatório publicado de setembro contou ' + num(f.convites) + ' convites.')
+      : '<h2>Do convite à anamnese <small>regra de setembro</small></h2>' + funil(f.convites, f.aceites, f.anamneses)) + '</div>';
     h += '<div class="card"><h2>Saídas do funil</h2><div class="big">' + num(m.saidas.total) + '<small>' + pct(m.saidas.pct_convites) + ' dos convites</small></div><p class="cap">' + esc(m.saidas.observacao) + '</p></div></div>';
     h += '<div class="card"><h2>Onde estavam os pacientes <small>' + num(m.foto.total_ativos) + ' ativos</small></h2>' + etapas(m.foto.etapas) + '</div>';
     h += retPrincipal() + retDetalhe(k);
@@ -366,7 +407,14 @@
     var Js = ap.map(function (m) { return m.J_creditos; }).filter(Boolean);
     var J = { creditos: soma(Js, function (j) { return j.creditos; }), teto: soma(Js, function (j) { return j.teto; }) }; J.pct_teto = r1(100 * J.creditos / J.teto);
     var ini = abrev(ks[0]), fim = abrev(ks[ks.length - 1]);
+    var FTs = Ms.map(function (m) { return m.funil_total; }).filter(Boolean), FT = null;
+    if (FTs.length) {
+      FT = { data: FTs.map(function (x) { return x.data; }).sort().pop() };
+      ['convidados', 'aceitaram', 'anamnese', 'checkin'].forEach(function (c) { FT[c] = soma(FTs, function (x) { return x[c]; }); });
+      FT.engajados = soma(FTs, function (x) { return x.engajados; });
+    }
     return {
+      funil_total: FT,
       rotulo: 'Desde o início', total: true, data_apuracao: ult.data_apuracao, de: ini, ate: fim,
       detalhe: Ms.some(function (m) { return m.detalhe; }),
       janela: 'De ' + ini + ' a ' + fim + '. Entradas de cada mês acompanhadas até a última apuração (' + dataBR(ult.data_apuracao) + ').',
@@ -401,7 +449,10 @@
       kpi(pct(P.resposta_checkin_pct), 'responderam o check-in', delta(P.resposta_checkin_pct, ant.resposta_checkin_pct, 'pp', kA) + soAp) +
       kpi(pct(P.pct_mesmo_dia_util), 'resposta humana no mesmo dia útil', delta(P.pct_mesmo_dia_util, ant.pct_mesmo_dia_util, 'pp', kA) + soAp) + '</div>';
 
-    h += '<div class="grid g-2-1"><div class="card"><h2>Do convite à anamnese <small>novos, até ' + dataBR(m.data_apuracao).slice(0, 5) + '</small></h2>' + funil(B.novos, B.aceite, B.anamnese_chegada_etapa3, num(B.ainda_sem_resposta) + ' ainda sem resposta (' + num(B.ainda_no_prazo) + ' no prazo) · e-mail, fora das taxas: ' + num(A.entradas.antigos) + ' antigos, ' + num(A.entradas.legado) + ' legado', B.aceite_pct, B.anamnese_pct) + '</div>';
+    var capFunil = num(B.ainda_sem_resposta) + ' ainda sem resposta ao convite (' + num(B.ainda_no_prazo) + ' no prazo). Convite por e-mail, fora do funil: ' + num(A.entradas.antigos) + ' antigos, ' + num(A.entradas.legado) + ' legado.';
+    h += '<div class="grid g-2-1"><div class="card">' + (m.funil_total
+      ? '<h2>Do convite ao check-in <small>' + (m.total ? 'novos, ' + m.de + ' a ' + m.ate : 'novos do mês') + ' · até ' + dataBR(m.funil_total.data || m.data_apuracao).slice(0, 5) + '</small></h2>' + funilTotal(m.funil_total, capFunil)
+      : '<h2>Do convite à anamnese <small>novos, até ' + dataBR(m.data_apuracao).slice(0, 5) + '</small></h2>' + funil(B.novos, B.aceite, B.anamnese_chegada_etapa3, capFunil, B.aceite_pct, B.anamnese_pct)) + '</div>';
     h += '<div class="human"><p class="eyebrow">Canal de contato humano</p><div class="big">' + num(G.volume ? I.conversas_avaliadas : 0) + '<small>conversas atendidas</small></div><div class="kv"><div><b>' + num(H.mediana_horas_uteis, 1) + ' h</b>mediana da 1ª resposta (úteis)</div><div><b>' + pct(H.pct_mesmo_dia_util) + '</b>no mesmo dia útil</div><div><b>' + num(D.contato_humano.acionamentos) + '</b>encaminhados pelo check-in</div><div><b>' + num(H.sem_resposta_ate_31_10) + '</b>mensagens sem resposta</div></div></div></div>';
     h += retPrincipal();
 
@@ -489,11 +540,11 @@
     $('pdf-status').textContent = 'Preparando a planilha.';
     try {
       // Desde o início: junta os arquivos de detalhe de todos os meses, com a coluna mes.
-      var soRet = chaves.every(function (c) { return c === 'retencao'; });
+      var soRet = chaves.every(function (c) { return c.indexOf('retencao') === 0; });
       var lista = soRet ? [] : atual === 'total' ? chavesMes().filter(function (k) { return DADOS.meses[k].detalhe; }) : [atual];
       for (var q = 0; q < lista.length; q++) { var km = lista[q]; if (!DET[km]) { var r = await fetch(DADOS.meses[km].detalhe); if (!r.ok) throw new Error('detalhe'); DET[km] = await r.json(); } }
       var linhasDe = function (c) {
-        if (c === 'retencao') return (RET && RET.planilhas && RET.planilhas.retencao) || [];
+        if (c.indexOf('retencao') === 0) return (RET && RET.planilhas && RET.planilhas[c]) || [];
         if (atual !== 'total') return (DET[atual].planilhas || {})[c] || [];
         return lista.reduce(function (acc, km) { return acc.concat(((DET[km].planilhas || {})[c] || []).map(function (l) { var o = { mes: km }; for (var x in l) o[x] = l[x]; return o; })); }, []);
       };
@@ -512,7 +563,7 @@
         }
         XLSX.utils.book_append_sheet(wb, ws, ABA[c] || c);
       });
-      var sobre = soRet ? [{ item: 'Recorte', valor: 'Retenção na associação, apuração de ' + dataBR(RET.data_apuracao) }, { item: 'Regra', valor: RET.regra }].concat((RET.notas || []).map(function (n) { return { item: 'Nota', valor: n }; })) : [{ item: 'Recorte', valor: atual === 'total' ? 'Desde o início (meses com planilha: ' + lista.join(', ') + ')' : (DET[atual].mes || atual) }];
+      var sobre = soRet ? [{ item: 'Recorte', valor: 'Retenção na associação, apuração de ' + dataBR(RET.data_apuracao) }, { item: 'Regra', valor: chaves[0] === 'retencao_comparacao' && RET.comparacao ? RET.comparacao.regra : RET.regra }].concat((RET.notas || []).map(function (n) { return { item: 'Nota', valor: n }; })) : [{ item: 'Recorte', valor: atual === 'total' ? 'Desde o início (meses com planilha: ' + lista.join(', ') + ')' : (DET[atual].mes || atual) }];
       if (!soRet) lista.forEach(function (km) { sobre.push({ item: 'Gerada em (' + km + ')', valor: DET[km].gerado_em || '' }); (DET[km].notas || []).forEach(function (n) { sobre.push({ item: 'Nota (' + km + ')', valor: n }); }); });
       if (atual === 'total' && !soRet) sobre.push({ item: 'Nota', valor: 'Setembro/2026 não tem planilha: foi apurado antes da exportação existir.' });
       var wsS = XLSX.utils.json_to_sheet(sobre); wsS['!cols'] = [{ wch: 20 }, { wch: 110 }];
