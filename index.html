@@ -265,8 +265,8 @@
       var w = n == null || !t ? 0 : 100 * n / t;
       return '<div class="n">' + (n == null ? '–' : num(n)) + '</div><div class="track" style="display:flex;align-items:center"><div class="fill" style="flex:none;width:' + Math.max(w, n ? 1 : 0) + '%;background:' + cor + '">' + (w >= 18 ? rot : '') + '</div>' + (w < 18 ? '<span style="padding-left:8px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap">' + rot + '</span>' : '') + '</div><div class="p">' + (n == null ? '<span class="empty" style="font-size:13px">–</span>' : pct(100 * n / t)) + '</div>';
     };
-    return '<div class="funnel">' + linha(t, 'var(--g1)', 'convidados') + linha(ft.aceitaram, 'var(--g2)', 'aceitaram o convite') + linha(ft.anamnese, 'var(--g3)', 'fizeram a anamnese') + linha(ft.checkin, '#3f6600', 'responderam o check-in') + linha(ft.engajados, 'var(--violet)', 'seguem engajados') + '</div>' +
-      '<p class="cap">Todos os percentuais sobre os convidados. Seguem engajados = fizeram a anamnese e mandaram mensagem no canal depois do mês de entrada' + (ft.engajados == null ? ' (só dá para medir a partir do mês seguinte)' : '') + '.' + (extraCap ? ' ' + extraCap : '') + '</p>';
+    return '<div class="funnel">' + linha(t, 'var(--g1)', 'convidados') + linha(ft.aceitaram, 'var(--g2)', 'aceitaram o convite') + linha(ft.anamnese, 'var(--g3)', 'fizeram a anamnese') + linha(ft.checkin, '#3f6600', 'responderam o check-in') + '</div>' +
+      '<p class="cap">Todos os percentuais sobre os convidados. O 1º check-in sai cerca de 20 dias depois da anamnese.' + (extraCap ? ' ' + extraCap : '') + '</p>';
   }
   function serie() {
     var ks = chaves();
@@ -411,7 +411,6 @@
     if (FTs.length) {
       FT = { data: FTs.map(function (x) { return x.data; }).sort().pop() };
       ['convidados', 'aceitaram', 'anamnese', 'checkin'].forEach(function (c) { FT[c] = soma(FTs, function (x) { return x[c]; }); });
-      FT.engajados = soma(FTs, function (x) { return x.engajados; });
     }
     return {
       funil_total: FT,
