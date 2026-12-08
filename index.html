@@ -279,7 +279,7 @@
       lin('Resposta ao check-in', function (m) { return m.principais.resposta_checkin_pct; }, pct) +
       lin('Resposta humana no mesmo dia', function (m) { return m.principais.pct_mesmo_dia_util; }, pct) +
       (RET && RET.comparacao ? lin('Retidos em 30 dias · CC (associados no mês)', function (m, k) { var r = RET.comparacao.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.cc.j30.base ? r.cc.j30.pct : null; }, pct) +
-        lin('Retidos em 30 dias · toda a APEPI', function (m, k) { var r = RET.comparacao.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.apepi.j30.base ? r.apepi.j30.pct : null; }, pct) : '') +
+        lin('Retidos em 30 dias · APEPI (associados no mês)', function (m, k) { var r = RET.comparacao.por_mes.filter(function (x) { return x.mes === k; })[0]; return r && r.apepi.j30.base ? r.apepi.j30.pct : null; }, pct) : '') +
       lin('Ativos no fim do mês', function (m) { return m.foto ? m.foto.total_ativos : (m.C_jornada.foto_31_10 || m.C_jornada.foto_atual || {}).total_abertos; }, num) +
       '</table></div></div>';
   }
@@ -297,7 +297,7 @@
         '<div class="rs">' + (c.base ? num(c.base) + ' do CC · ' + num(a.base) + ' na APEPI' : 'ninguém completou ' + n + ' dias ainda') + '</div>' + (n === 90 && c.base ? '<div class="chips">' + meta(c.pct, meta90) + '</div>' : '') + '</div>';
     };
     var P = Cp.participacao, pequeno = Ccc.j90.base < 100;
-    return '<div class="card"><h2>Retenção na associação <small>participantes do CC x toda a APEPI · Odoo em ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2>' +
+    return '<div class="card"><h2>Retenção na associação <small>participantes do CC x toda a APEPI' + (Cp.apepi_inicio ? ' (' + num(Cap.n) + ' associados desde ' + abrev(Cp.apepi_inicio.slice(0, 7)) + ')' : '') + ' · Odoo em ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2>' +
       '<div class="ret3">' + col(30) + col(60) + col(90) + '</div>' +
       '<div class="duo"><div><b>' + pct(P.pct) + '</b>participação no CC: ' + num(P.cc) + ' de ' + num(P.novos) + ' novos associados desde ' + dataBR(Cp.desde).slice(0, 5) + '</div><div style="align-self:end"></div></div>' +
       '<p class="cap">' + esc(Cp.regra) + '</p>' +
@@ -327,7 +327,7 @@
     var h = RET.comparacao
       ? '<div class="grid g-1-1"><div class="card"><h2>Retenção por mês de associação <small>CC x toda a APEPI · até ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2><div class="tablewrap"><table><tr><th>Associação</th><th class="n">CC</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">APEPI</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th></tr>' +
         RET.comparacao.por_mes.map(function (r) { return '<tr' + (r.mes === k ? ' class="sel"' : '') + '><td>' + abrev(r.mes) + '</td><td class="n">' + num(r.cc.n) + '</td><td class="n">' + celRet(r.cc.j30) + '</td><td class="n">' + celRet(r.cc.j60) + '</td><td class="n">' + celRet(r.cc.j90) + '</td><td class="n">' + num(r.apepi.n) + '</td><td class="n">' + celRet(r.apepi.j30) + '</td><td class="n">' + celRet(r.apepi.j60) + '</td><td class="n">' + celRet(r.apepi.j90) + '</td></tr>'; }).join('') +
-        '</table></div><p class="cap">"–" = ninguém desse mês completou a janela ainda. Toda a APEPI inclui os participantes do CC.</p></div>'
+        '</table></div><p class="cap">"–" = ninguém desse mês completou a janela ainda. Nesta tabela, APEPI = todos os associados que entraram no mesmo mês (inclui o CC); o cartão principal usa toda a base desde o 1º contrato.</p></div>'
       : '<div class="grid g-1-1"><div class="card"><h2>Retenção por mês de chegada à etapa 3 <small>até ' + dataBR(RET.data_apuracao).slice(0, 5) + '</small></h2><div class="tablewrap"><table><tr><th>Chegada à etapa 3</th><th class="n">Pacientes</th><th class="n">30 dias</th><th class="n">60 dias</th><th class="n">90 dias</th><th class="n">Até hoje</th></tr>' +
       RET.por_mes.map(function (r) { return '<tr' + (r.mes === k ? ' class="sel"' : '') + '><td>' + abrev(r.mes) + '</td><td class="n">' + num(r.base) + '</td><td class="n">' + celRet(r.j30) + '</td><td class="n">' + celRet(r.j60) + '</td><td class="n">' + celRet(r.j90) + '</td><td class="n">' + celRet(r) + '</td></tr>'; }).join('') +
       '</table></div><p class="cap">"–" = ninguém desse mês completou a janela ainda.</p></div>';
