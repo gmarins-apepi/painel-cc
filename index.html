@@ -40,7 +40,19 @@
   }
   body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
   .wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; display: flex; flex-direction: column; gap: 14px; }
-  .banner { display: block; width: 100%; height: auto; border-radius: 18px; }
+  /* Faixa do topo de borda a borda: o banner fica inteiro no centro e as laterais continuam com o verde das bordas da imagem. */
+  .hero { position: relative; width: 100%; height: 170px; overflow: hidden; display: flex; justify-content: center;
+    background: linear-gradient(180deg, #5c734b 0%, #62784c 50%, #5b773a 100%) left / 50% 100% no-repeat, linear-gradient(180deg, #478a44 0%, #4c7f48 50%, #5e7c53 100%) right / 50% 100% no-repeat; }
+  .hero img { display: block; height: 100%; width: auto; max-width: none; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%); }
+  @media (max-width: 640px) { .hero { height: auto; } .hero img { width: 100%; height: auto; -webkit-mask-image: none; mask-image: none; } }
+  .mais-btn { align-self: center; font: inherit; font-family: var(--font-title); font-size: 15px; font-weight: 700; border-radius: 999px; padding: 9px 22px; border: 1.5px solid var(--g2); background: var(--card); color: var(--g1); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .mais-btn:hover { background: var(--track); }
+  .mais-btn:focus-visible { outline: 3px solid var(--g2); outline-offset: 2px; }
+  .mais-btn .seta { display: inline-block; transition: transform .2s; }
+  .mais-btn[aria-expanded="true"] .seta { transform: rotate(180deg); }
+  .mais-det { display: flex; flex-direction: column; gap: 14px; }
+  .mais-det[hidden] { display: none; }
+  .stage .pc { font-family: var(--font-title); font-size: 14px; font-weight: 700; color: var(--g1); }
   .bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
   .eyebrow { font-family: var(--font-title); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; color: var(--g2); margin: 0; }
   h1 { font-family: var(--font-title); font-size: 32px; line-height: 1.1; margin: 2px 0 0; color: var(--g1); }
@@ -192,8 +204,8 @@
   footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); padding-top: 6px; }
 </style>
 
+<header class="hero"><img src="assets/cabecalho_cc.png" alt="APEPI, cuidado continuado, programa de acompanhamento"></header>
 <div class="wrap">
-  <img class="banner" src="assets/cabecalho_cc.png" alt="APEPI, cuidado continuado, programa de acompanhamento">
   <div class="tabs" role="tablist" aria-label="Painéis">
     <button class="tab" role="tab" id="tab-prog" type="button" aria-selected="true">Indicadores do programa</button>
     <button class="tab" role="tab" id="tab-clin" type="button" aria-selected="false">Indicadores clínicos</button>
@@ -219,7 +231,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function () {
-  var DADOS = null, atual = null, downloads = null, DET = {}, RET = null;
+  var DADOS = null, atual = null, downloads = null, DET = {}, RET = null, maisAberto = false;
   var XMAP = [
     ['Do convite à anamnese', ['conversao']], ['Do convite ao check-in', ['conversao']], ['Canal de contato humano', ['tempo_resposta', 'postura']], ['Onde estão os pacientes', ['etapas_atual']],
     ['Saídas do funil', ['saidas']], ['Check-ins', ['checkins']], ['Engajamento', ['engajamento']], ['Entrada e cobertura', ['entradas', 'cobertura']],
@@ -256,11 +268,14 @@
   function etapas(arr, parados) {
     var nomes = ['Convite', 'Anamnese', 'Check-in mensal', '1º formulário', 'Celebração', 'Bimestral inicial', '2º formulário', 'Bimestral geral'];
     var cores = ['var(--g1)', 'var(--g2)', 'var(--g3)'];
+    // Percentual dentro do programa: cada etapa de 2 a 8 sobre quem já passou do convite (soma das etapas 2 a 8).
+    var dentro = arr.slice(1).reduce(function (a, b) { return a + (b || 0); }, 0);
     return '<div class="stages">' + arr.map(function (n, i) {
       var box = n > 0 ? '<div class="box" style="background:' + (cores[i] || 'var(--g3)') + '"><b>' + num(n) + '</b><span>pacientes</span></div>' : '<div class="box zero"><b>0</b></div>';
+      var pc = i > 0 && dentro && n > 0 ? '<div class="pc">' + pct(100 * (n || 0) / dentro) + '</div>' : '';
       var p = parados && parados[i] ? '<div class="warn">' + parados[i] + ' parados</div>' : '';
-      return '<div class="stage">' + box + '<div class="lbl">ETAPA ' + (i + 1) + '</div><div class="nm">' + nomes[i] + '</div>' + p + '</div>';
-    }).join('') + '</div>';
+      return '<div class="stage">' + box + '<div class="lbl">ETAPA ' + (i + 1) + '</div><div class="nm">' + nomes[i] + '</div>' + pc + p + '</div>';
+    }).join('') + '</div>' + (dentro ? '<p class="cap">Percentual de cada etapa sobre os ' + num(dentro) + ' pacientes que já passaram do convite (etapas 2 a 8).</p>' : '');
   }
   function funil(conv, aceit, anam, extraCap, pAceite, pAnam) {
     var linha = function (n, w, cor, rot, p) { return '<div class="n">' + num(n) + '</div><div class="track"><div class="fill" style="width:' + w + '%;background:' + cor + '">' + rot + '</div></div><div class="p">' + (p || '') + '</div>'; };
@@ -403,6 +418,8 @@
       respostas: { P1: { 'Sim': sR('P1', 'Sim'), 'Não': sR('P1', 'Não') }, P2: { 'Melhora total': sR('P2', 'Melhora total'), 'Melhora parcial': sR('P2', 'Melhora parcial'), 'Sem mudança': sR('P2', 'Sem mudança'), 'Piora parcial': sR('P2', 'Piora parcial') } },
       contato_humano: { acionamentos: soma(Ds, function (d) { return d.contato_humano.acionamentos; }) } };
     D.total.pct = r1(100 * D.total.respondidos / D.total.disparados);
+    // Check-in por paciente (regra de 11/12/2026): pacientes que responderam ao menos um check-in, contados uma vez no período todo.
+    D.pacientes = DADOS.checkin_pacientes_total || null;
     var Fs = ap.map(function (m) { return m.F_engajamento; }).filter(Boolean);
     var grp = function (nome) { var a = soma(Fs, function (f) { return f[nome] && f[nome].ativos; }), e = soma(Fs, function (f) { return f[nome] && f[nome].engajados; }); return { ativos: a, engajados: e, pct: a ? r1(100 * e / a) : null }; };
     var F = { participantes_ativos: soma(Fs, function (f) { return f.participantes_ativos; }), mandaram_mensagem: soma(Fs, function (f) { return f.mandaram_mensagem; }), meta: (Fs[0] || {}).meta || 60, entradas_antes_de_outubro: grp('entradas_antes_de_outubro'), entradas_de_outubro: grp('entradas_de_outubro') };
@@ -435,7 +452,7 @@
       rotulo: 'Desde o início', total: true, data_apuracao: ult.data_apuracao, de: ini, ate: fim,
       detalhe: Ms.some(function (m) { return m.detalhe; }),
       janela: 'De ' + ini + ' a ' + fim + '. Entradas de cada mês acompanhadas até a última apuração (' + dataBR(ult.data_apuracao) + ').',
-      principais: { entradas_novos: B.novos, aceite_pct: B.aceite_pct, anamnese_pct: B.anamnese_pct, engajamento_pct: F.pct, resposta_checkin_pct: D.total.pct, pct_mesmo_dia_util: H.pct_mesmo_dia_util },
+      principais: { entradas_novos: B.novos, aceite_pct: B.aceite_pct, anamnese_pct: B.anamnese_pct, engajamento_pct: F.pct, resposta_checkin_pct: D.pacientes ? D.pacientes.pct : D.total.pct, pct_mesmo_dia_util: H.pct_mesmo_dia_util },
       A_entrada: A, B_conversao: B, C_jornada: C, D_checkins: D, F_engajamento: F, G_conversas: G, H_tempo: H, I_postura: I, J_creditos: J,
       K_nao_apurado: ult.K_nao_apurado || [],
       meses_apurados: ap.length,
@@ -463,7 +480,7 @@
       kpi(pct(P.aceite_pct), 'aceitaram o convite', delta(P.aceite_pct, ant.aceite_pct, 'pp', kA)) +
       kpi(pct(P.anamnese_pct), 'de quem aceitou fez a anamnese', delta(P.anamnese_pct, ant.anamnese_pct, 'pp', kA)) +
       kpi(pct(P.engajamento_pct), 'engajamento dos ativos', meta(P.engajamento_pct, 60) + delta(P.engajamento_pct, ant.engajamento_pct, 'pp', kA) + soAp) +
-      kpi(pct(P.resposta_checkin_pct), 'responderam o check-in', delta(P.resposta_checkin_pct, ant.resposta_checkin_pct, 'pp', kA) + soAp) +
+      kpi(pct(P.resposta_checkin_pct), D.pacientes ? 'responderam ao menos um check-in' : 'responderam o check-in',delta(P.resposta_checkin_pct, ant.resposta_checkin_pct, 'pp', kA) + soAp) +
       kpi(pct(P.pct_mesmo_dia_util), 'resposta humana no mesmo dia útil', delta(P.pct_mesmo_dia_util, ant.pct_mesmo_dia_util, 'pp', kA) + soAp) + '</div>';
 
     var capFunil = num(B.ainda_sem_resposta) + ' ainda sem resposta ao convite (' + num(B.ainda_no_prazo) + ' no prazo). Convite por e-mail, fora do funil: ' + num(A.entradas.antigos) + ' antigos, ' + num(A.entradas.legado) + ' legado.';
@@ -477,12 +494,18 @@
     var FA = C.foto_atual;
     h += FA ? '<div class="card"><h2>Onde estão os pacientes <small>' + num(FA.total_abertos) + ' ativos em ' + dataBR(FA.data).slice(0, 5) + '</small></h2>' + etapas(FA.etapas, FA.parados) + '</div>'
             : '<div class="card"><h2>Onde estão os pacientes <small>' + num(foto.total_abertos) + ' ativos em 31/10</small></h2>' + etapas(foto.etapas, [C.parados_31_10.etapa1, C.parados_31_10.etapa2, C.parados_31_10.etapa3]) + '</div>';
+    // Visão executiva acima; o restante fica recolhido em "Mais detalhes do programa" (pedido do Gabriel em 11/12/2026).
+    h += '<button class="mais-btn" id="mais-btn" type="button" aria-expanded="' + (maisAberto ? 'true' : 'false') + '" aria-controls="mais-det">' + (maisAberto ? 'Menos detalhes' : 'Mais detalhes do programa') + ' <span class="seta" aria-hidden="true">▾</span></button>';
+    h += '<div id="mais-det" class="mais-det"' + (maisAberto ? '' : ' hidden') + '>';
 
     var R = D.respostas, tot2 = R.P2['Melhora total'] + R.P2['Melhora parcial'] + R.P2['Sem mudança'] + R.P2['Piora parcial'];
     var seg = function (v, t, cor, rot) { return v ? '<div style="flex:' + v + ';background:' + cor + '" title="' + rot + ': ' + v + '">' + (100 * v / t >= 12 ? num(v) : '') + '</div>' : ''; };
     h += '<div class="grid g-3">';
     h += '<div class="card"><h2>Saídas do funil <small>' + (m.total ? 'novos, ' + m.de + ' a ' + m.ate : 'novos do mês') + '</small></h2><div class="big">' + num(C.saidas_entradas.perdidos) + '<small>' + pct(C.saidas_entradas.pct) + ' das entradas</small></div>' + barras(C.saidas_entradas.motivos.filter(function (x) { return x.n > 0; }).map(function (x) { return [x.motivo.replace(/ \(.*\)$/, ''), x.n]; })) + '</div>';
-    h += '<div class="card"><h2>Check-ins <small>' + num(D.total.respondidos) + ' de ' + num(D.total.disparados) + '</small></h2><div class="big">' + pct(D.total.pct) + '<small>de resposta</small></div>' +
+    var CPk = D.pacientes;
+    h += '<div class="card"><h2>Check-ins <small>' + (CPk ? num(CPk.responderam) + ' de ' + num(CPk.receberam) + ' pacientes' : num(D.total.respondidos) + ' de ' + num(D.total.disparados)) + '</small></h2>' +
+      (CPk ? '<div class="big">' + pct(CPk.pct) + '<small>responderam ao menos um</small></div><p class="cap">Envios: ' + num(D.total.respondidos) + ' de ' + num(D.total.disparados) + ' respondidos (' + pct(D.total.pct) + ').</p>'
+           : '<div class="big">' + pct(D.total.pct) + '<small>de resposta</small></div>') +
       '<p class="cap">Efeito indesejado (P1)</p><div class="split">' + seg(R.P1['Não'], R.P1['Não'] + R.P1['Sim'], 'var(--g2)', 'Não') + seg(R.P1['Sim'], R.P1['Não'] + R.P1['Sim'], 'var(--violet)', 'Sim') + '</div><div class="legend"><span><i style="background:var(--g2)"></i>Não ' + R.P1['Não'] + '</span><span><i style="background:var(--violet)"></i>Sim ' + R.P1['Sim'] + '</span></div>' +
       '<p class="cap">Evolução (P2)</p><div class="split">' + seg(R.P2['Melhora total'], tot2, 'var(--g1)', 'Melhora total') + seg(R.P2['Melhora parcial'], tot2, 'var(--g3)', 'Melhora parcial') + seg(R.P2['Sem mudança'], tot2, 'var(--violet)', 'Sem mudança') + seg(R.P2['Piora parcial'], tot2, 'var(--bad)', 'Piora parcial') + '</div><div class="legend"><span><i style="background:var(--g1)"></i>Total ' + R.P2['Melhora total'] + '</span><span><i style="background:var(--g3)"></i>Parcial ' + R.P2['Melhora parcial'] + '</span><span><i style="background:var(--violet)"></i>Sem mudança ' + R.P2['Sem mudança'] + '</span><span><i style="background:var(--bad)"></i>Piora ' + R.P2['Piora parcial'] + '</span></div></div>';
     h += '<div class="card"><h2>Engajamento <small>' + num(F.mandaram_mensagem) + ' de ' + num(F.participantes_ativos) + '</small></h2><div class="big">' + pct(F.pct) + '</div><div class="meter"><div class="mf" style="width:' + F.pct + '%"></div><div class="mk" style="left:' + F.meta + '%" title="Meta ' + F.meta + '%"></div></div><div class="meter-lbl"><span>0%</span><span>meta ' + F.meta + '%</span><span>100%</span></div>' +
@@ -512,6 +535,7 @@
     h += '<div class="na-block"><p class="eyebrow">Ainda não apurado</p>' + m.K_nao_apurado.filter(function (x) { return !RET || !/^Retenção/.test(x.indicador); }).map(function (x) { return '<div class="na-item"><b>' + esc(x.indicador) + '</b>' + esc(x.motivo) + '</div>'; }).join('') + '<div class="na-item"><b>Créditos</b>' + num(J.creditos) + ' de ' + num(J.teto) + ' (' + pct(J.pct_teto) + ')</div></div>';
     h += serie();
     h += '<details><summary>Nota de método</summary><ul>' + (m.nota_metodo || []).concat(['Janela: ' + m.janela, 'Postura: ' + I.metodo, 'Tempo de resposta: ' + H.regra]).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></details>';
+    h += '</div>';
     return h;
   }
 
@@ -523,6 +547,13 @@
       : (m.data_apuracao ? 'Apuração em ' + dataBR(m.data_apuracao) + (m.em_andamento ? ' · dados do mês até essa data' : ' · entradas do mês acompanhadas até essa data') : esc(m.parcial)) + (m.em_andamento ? ' <span class="pill">Mês em andamento</span>' : '') + (m.linha_de_base ? ' <span class="pill">Linha de base</span>' : '') + (!m.data_apuracao ? ' <span class="pill">Relatório publicado</span>' : '');
     $('mes').value = k;
     $('conteudo').innerHTML = '<div style="display:flex;flex-direction:column;gap:14px">' + render(k) + '</div>';
+    var mb = $('mais-btn');
+    if (mb) mb.addEventListener('click', function () {
+      maisAberto = !maisAberto; var d = $('mais-det');
+      if (maisAberto) d.removeAttribute('hidden'); else d.setAttribute('hidden', '');
+      mb.setAttribute('aria-expanded', maisAberto ? 'true' : 'false');
+      mb.firstChild.textContent = (maisAberto ? 'Menos detalhes' : 'Mais detalhes do programa') + ' ';
+    });
     if (m.detalhe) {
       Array.prototype.forEach.call(document.querySelectorAll('#conteudo .card > h2, #conteudo .human > .eyebrow'), function (el) {
         var t = el.childNodes[0] ? String(el.childNodes[0].textContent).trim() : '';
